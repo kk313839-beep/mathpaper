@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長輩大字數學練習產生器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* A4 列印設定 */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background-color: white !important;
+                margin: 0;
+                padding: 0;
+            }
+            .a4-page {
+                margin: 0 !important;
+                box-shadow: none !important;
+                page-break-after: always;
+                width: 210mm;
+                height: 297mm;
+                padding: 15mm !important;
+                display: block !important;
+            }
+            .a4-page:last-child {
+                page-break-after: auto;
+            }
+        }
+
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 20mm;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .problem-text {
+            font-size: 32pt; /* 大字體適合長輩 */
+            letter-spacing: 2px;
+        }
+
+        .answer-box {
+            border-bottom: 2px solid #000;
+            display: inline-block;
+            width: 120px;
+            height: 50px;
+            vertical-align: bottom;
+            margin-left: 10px;
+        }
+
+        .header-info {
+            border-bottom: 2px solid #333;
+            margin-bottom: 30px;
+            padding-bottom: 10px;
+        }
+    </style>
+</head>
+<body class="p-0 md:p-8">
+
+    <!-- 設定面板 (列印時隱藏) -->
+    <div class="no-print max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-lg mb-8">
+        <h1 class="text-2xl font-bold mb-6 text-blue-800 flex items-center">
+            <svg class="w-8 h-8 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+            長輩數學練習產生器
+        </h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- 運算類型 -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">運算類型</label>
+                <select id="operator" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+                    <option value="add">加法 (+)</option>
+                    <option value="sub">減法 (-)</option>
+                    <option value="mul">乘法 (×)</option>
+                    <option value="mixed">加減混合 (+/-)</option>
+                </select>
+            </div>
+
+            <!-- 難度設定 -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">難度範圍</label>
+                <select id="range" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+                    <option value="10">10 以內 (簡單)</option>
+                    <option value="20">20 以內 (基礎)</option>
+                    <option value="50">50 以內 (中等)</option>
+                    <option value="100" selected>100 以內 (挑戰)</option>
+                    <option value="999">三位數運算</option>
+                </select>
+            </div>
+
+            <!-- 產生份數 -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">產生份數 (張)</label>
+                <input type="number" id="copies" value="1" min="1" max="50" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+            </div>
+
+            <!-- 每頁題數 -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">每頁題數</label>
+                <input type="number" id="probCount" value="12" min="1" max="20" class="w-full border-gray-300 rounded-md shadow-sm p-2 border">
+            </div>
+        </div>
+
+        <div class="mt-6 flex items-center justify-between border-t pt-6">
+            <div class="flex items-center space-x-4">
+                <label class="inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="includeAnswers" checked class="form-checkbox h-5 w-5 text-blue-600">
+                    <span class="ml-2 text-gray-700">產生答案頁</span>
+                </label>
+            </div>
+            <div class="space-x-2">
+                <button onclick="generateWorksheets()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition shadow-md">
+                    重新產生
+                </button>
+                <button onclick="window.print()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition shadow-md">
+                    列印 / 下載 PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 內容生成區 -->
+    <div id="print-area"></div>
+
+    <script>
+        function getRandomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateProblem(opType, range) {
+            let a, b, op, result;
+            let currentOp = opType;
+
+            if (opType === 'mixed') {
+                currentOp = Math.random() > 0.5 ? 'add' : 'sub';
+            }
+
+            if (currentOp === 'add') {
+                a = getRandomInt(1, range - 1);
+                b = getRandomInt(1, range - a);
+                op = '+';
+                result = a + b;
+            } else if (currentOp === 'sub') {
+                a = getRandomInt(2, range);
+                b = getRandomInt(1, a - 1);
+                op = '-';
+                result = a - b;
+            } else if (currentOp === 'mul') {
+                // 乘法限制在比較小的範圍，避免太難
+                let mulRange = range > 100 ? 20 : 10;
+                a = getRandomInt(2, mulRange);
+                b = getRandomInt(2, 9);
+                op = '×';
+                result = a * b;
+            }
+
+            return { text: `${a} ${op} ${b} = `, answer: result };
+        }
+
+        function generateWorksheets() {
+            const opType = document.getElementById('operator').value;
+            const range = parseInt(document.getElementById('range').value);
+            const copies = parseInt(document.getElementById('copies').value);
+            const probCount = parseInt(document.getElementById('probCount').value);
+            const includeAnswers = document.getElementById('includeAnswers').checked;
+            
+            const container = document.getElementById('print-area');
+            container.innerHTML = '';
+
+            for (let c = 1; c <= copies; c++) {
+                const problems = [];
+                for (let i = 0; i < probCount; i++) {
+                    problems.push(generateProblem(opType, range));
+                }
+
+                // 產生題目頁
+                const problemPage = document.createElement('div');
+                problemPage.className = 'a4-page';
+                
+                let html = `
+                    <div class="header-info flex justify-between items-end">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-800">每日數學練習 (第 ${c} 份)</h2>
+                            <p class="text-gray-500 mt-2">多動腦，身體好！加油！</p>
+                        </div>
+                        <div class="text-xl">
+                            日期：____ 年 ____ 月 ____ 日
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 gap-y-12 mt-10">
+                `;
+
+                problems.forEach((p, idx) => {
+                    html += `
+                        <div class="flex items-center">
+                            <span class="text-2xl text-gray-400 mr-6 w-8">${idx + 1}.</span>
+                            <span class="problem-text font-bold text-gray-800">${p.text}</span>
+                            <div class="answer-box"></div>
+                        </div>
+                    `;
+                });
+
+                html += `</div>
+                    <div class="absolute bottom-10 left-0 right-0 text-center text-gray-400">
+                        第 ${c} 頁 (題目)
+                    </div>
+                `;
+                problemPage.innerHTML = html;
+                container.appendChild(problemPage);
+
+                // 產生答案頁
+                if (includeAnswers) {
+                    const answerPage = document.createElement('div');
+                    answerPage.className = 'a4-page';
+                    
+                    let ansHtml = `
+                        <div class="header-info">
+                            <h2 class="text-3xl font-bold text-blue-700">答案參考 (第 ${c} 份)</h2>
+                        </div>
+                        <div class="grid grid-cols-2 gap-y-8 mt-10">
+                    `;
+
+                    problems.forEach((p, idx) => {
+                        ansHtml += `
+                            <div class="text-2xl font-bold text-gray-700">
+                                <span class="text-gray-400 mr-4">${idx + 1}.</span>
+                                ${p.text} <span class="text-blue-600">${p.answer}</span>
+                            </div>
+                        `;
+                    });
+
+                    ansHtml += `</div>
+                        <div class="absolute bottom-10 left-0 right-0 text-center text-gray-400">
+                            第 ${c} 頁 (答案)
+                        </div>
+                    `;
+                    answerPage.innerHTML = ansHtml;
+                    container.appendChild(answerPage);
+                }
+            }
+        }
+
+        // 初始化生成
+        window.onload = generateWorksheets;
+    </script>
+</body>
+</html>
